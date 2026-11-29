@@ -6,6 +6,7 @@ import com.sun.net.httpserver.HttpServer;
 import org.json.JSONString;
 import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.ObjectMapper;
+import io.github.cdimascio.dotenv.Dotenv;
 
 import javax.swing.plaf.nimbus.State;
 import java.io.OutputStream;
@@ -156,21 +157,23 @@ public class CustomHandler implements HttpHandler {
 
     @Override
     public void handle(HttpExchange exchange) throws IOException {
+        Dotenv dotenv = Dotenv.configure().load();
         String method = exchange.getRequestMethod();
+        System.out.println(dotenv.get("mysql_username"));
 
         APIHanlder apiHanlder = new APIHanlder();
         Statement sql = null;
 
         try {
 
-            Connection conn = DriverManager.getConnection("jdbc:mysql://localhost:3306/", "root", "Test@1234");
+            Connection conn = DriverManager.getConnection("jdbc:mysql://localhost:3306/", dotenv.get("mysql_username"), dotenv.get("mysql_password"));
             conn.setCatalog("sakila");
             Statement st = conn.createStatement();
 
 
             sql = st;
 
-        } catch (Exception e) {
+        } catch (SQLException e) {
             System.out.println("DB not connected \n " + e);
             throw new RuntimeException(e);
         }
