@@ -166,7 +166,7 @@ public class CustomHandler implements HttpHandler {
 
         try {
 
-            Connection conn = DriverManager.getConnection("jdbc:mysql://localhost:3306/", dotenv.get("mysql_username"), dotenv.get("mysql_password"));
+            Connection conn = DriverManager.getConnection(System.getenv().get("MYSQL_URL"));
             conn.setCatalog("sakila");
             Statement st = conn.createStatement();
 
@@ -240,6 +240,7 @@ public class CustomHandler implements HttpHandler {
 //  -X 'OPTIONS' \
 //  -H 'Accept: */*' \
 //  -H 'Access-Control-Request-Headers: content-type' \
+
 //  -H 'Access-Control-Request-Method: POST' \
 //  -H 'Origin: http://localhost:5173' \
 //  -H 'Sec-Fetch-Mode: cors' \
