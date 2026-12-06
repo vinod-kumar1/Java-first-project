@@ -65,6 +65,7 @@ class APIHanlder<T> {
         } else if (ex.getRequestURI().getPath().equals("/")) {
             sendResponse(ex, "Welcome", 200);
             ex.close();
+            return;
         }
 
         ObjectMapper obj = new ObjectMapper();

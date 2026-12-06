@@ -11,10 +11,14 @@ import java.nio.charset.StandardCharsets;
 
 class Main {
     public static void main(String[] args) throws IOException {
-        int port = Integer.parseInt(System.getenv().getOrDefault("PORT", "9090"));
-        System.out.println("Started");
-        HttpServer server = HttpServer.create(new InetSocketAddress("0.0.0.0", port), 0);
+        int port = Integer.parseInt(System.getenv().getOrDefault("PORT", "10000"));
+
+        HttpServer server = HttpServer.create(
+                new InetSocketAddress("0.0.0.0", port), 0
+        );
         server.createContext("/", new CustomHandler());
         server.start();
+
+        System.out.println("Listening on 0.0.0.0:" + port);
     }
 }
