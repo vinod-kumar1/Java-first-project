@@ -62,6 +62,9 @@ class APIHanlder<T> {
             } catch (SQLException err) {
                 System.out.println(err.getMessage());
             }
+        } else if (ex.getRequestURI().getPath().equals("/")) {
+            sendResponse(ex, "Welcome", 200);
+            ex.close();
         }
 
         ObjectMapper obj = new ObjectMapper();
