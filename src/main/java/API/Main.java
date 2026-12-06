@@ -16,7 +16,9 @@ class Main {
         HttpServer server = HttpServer.create(
                 new InetSocketAddress("0.0.0.0", port), 0
         );
+
         server.createContext("/", new CustomHandler());
+
         server.start();
 
         System.out.println("Listening on 0.0.0.0:" + port);

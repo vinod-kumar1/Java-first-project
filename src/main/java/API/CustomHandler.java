@@ -34,6 +34,7 @@ public class CustomHandler implements HttpHandler {
         // connection with no response, and a reverse proxy reports that as a 502.
         // So catch everything here, log it, and answer with a real 500.
         try {
+
             addCorsHeaders(ex);
             String method = ex.getRequestMethod();
             String path = ex.getRequestURI().getPath();
@@ -44,6 +45,7 @@ public class CustomHandler implements HttpHandler {
             }
             if (path.equals("/")) { // health check: must not depend on the DB
                 send(ex, 200, "text/plain", "Welcome");
+                ex.close();
                 return;
             }
             if (!path.equals("/products")) {
@@ -74,15 +76,17 @@ public class CustomHandler implements HttpHandler {
 
     private static Connection connect() throws SQLException {
         // Must be a JDBC URL, e.g. jdbc:mysql://host:3306/dbname?user=...&password=...
-        String url = System.getenv("MYSQL_URL");
-        if (url == null || url.isBlank()) {
-            throw new SQLException("MYSQL_URL environment variable is not set");
-        }
-        Connection conn = DriverManager.getConnection(url);
+//        String url = System.getenv("MYSQL_URL");
+//        if (url == null || url.isBlank()) {
+//            throw new SQLException("MYSQL_URL environment variable is not set");
+//        }
+        Connection conn = DriverManager.getConnection("jdbc:mysql://root:hvqkvcBleNpqzuYhsLdYajASHRNIVGes@interchange.proxy.rlwy.net:40690/railway");
         try {
-            conn.setCatalog(System.getenv().getOrDefault("MYSQL_DATABASE", "sakila"));
+//            System.out.println("dbs + :" + conn.getCatalog());
+            conn.setCatalog("railway");
+//            conn.setCatalog(System.getenv().getOrDefault("MYSQL_DATABASE", conn.getCatalog()));
         } catch (SQLException e) {
-            conn.close();
+            conn.close(); 
             throw e;
         }
         return conn;
@@ -98,8 +102,7 @@ public class CustomHandler implements HttpHandler {
     private void handleGet(HttpExchange ex, Connection conn) throws SQLException, IOException {
         Map<String, List<String>> table = new LinkedHashMap<>();
 
-        try (Statement st = conn.createStatement();
-             ResultSet rs = st.executeQuery("select * from products")) {
+        try (Statement st = conn.createStatement(); ResultSet rs = st.executeQuery("select * from products")) {
             ResultSetMetaData md = rs.getMetaData();
             int cols = md.getColumnCount();
 
@@ -139,8 +142,7 @@ public class CustomHandler implements HttpHandler {
             }
         }
 
-        String sql = "insert into products (" + String.join(", ", cols) + ") values ("
-                + "?, ".repeat(cols.size() - 1) + "?)";
+        String sql = "insert into products (" + String.join(", ", cols) + ") values (" + "?, ".repeat(cols.size() - 1) + "?)";
 
         try (PreparedStatement ps = conn.prepareStatement(sql)) {
             for (int i = 0; i < cols.size(); i++) {
