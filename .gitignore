@@ -2,3 +2,4 @@
 /pom.xml
 /.env
 target
+.idea
