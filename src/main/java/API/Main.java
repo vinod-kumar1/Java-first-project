@@ -16,7 +16,5 @@ class Main {
         HttpServer server = HttpServer.create(new InetSocketAddress(port), 1);
         server.createContext("/", new CustomHandler());
         server.start();
-
-
     }
 }
