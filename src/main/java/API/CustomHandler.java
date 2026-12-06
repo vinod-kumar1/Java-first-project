@@ -65,7 +65,8 @@ public class CustomHandler implements HttpHandler {
         } catch (Exception e) {
             e.printStackTrace();
             try {
-                sendJson(ex, 500, Map.of("error", "Internal server error" + e));
+                System.out.println(e);
+                sendJson(ex, 500, Map.of("error", "Internal server error"));
             } catch (Exception ignored) {
                 // response headers may already have been sent
             }
@@ -76,17 +77,16 @@ public class CustomHandler implements HttpHandler {
 
     private static Connection connect() throws SQLException {
         // Must be a JDBC URL, e.g. jdbc:mysql://host:3306/dbname?user=...&password=...
-//        String url = System.getenv("MYSQL_URL");
-//        if (url == null || url.isBlank()) {
-//            throw new SQLException("MYSQL_URL environment variable is not set");
-//        }
-        Connection conn = DriverManager.getConnection("jdbc:mysql://root:hvqkvcBleNpqzuYhsLdYajASHRNIVGes@interchange.proxy.rlwy.net:40690/railway");
+        String url = System.getenv("MYSQL_URL");
+
+        if (url == null || url.isBlank()) {
+            throw new SQLException("MYSQL_URL environment variable is not set");
+        }
+        Connection conn = DriverManager.getConnection(url);
         try {
-//            System.out.println("dbs + :" + conn.getCatalog());
-            conn.setCatalog("railway");
-//            conn.setCatalog(System.getenv().getOrDefault("MYSQL_DATABASE", conn.getCatalog()));
+            conn.setCatalog(System.getenv().getOrDefault("MYSQL_DATABASE", conn.getCatalog()));
         } catch (SQLException e) {
-            conn.close(); 
+            conn.close();
             throw e;
         }
         return conn;
