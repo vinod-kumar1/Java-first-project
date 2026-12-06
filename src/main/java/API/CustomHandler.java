@@ -172,7 +172,6 @@ public class CustomHandler implements HttpHandler {
 
 
             sql = st;
-
         } catch (SQLException e) {
             System.out.println("DB not connected \n " + e);
             throw new RuntimeException(e);
