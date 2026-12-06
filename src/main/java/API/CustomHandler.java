@@ -63,7 +63,7 @@ public class CustomHandler implements HttpHandler {
         } catch (Exception e) {
             e.printStackTrace();
             try {
-                sendJson(ex, 500, Map.of("error", "Internal server error"));
+                sendJson(ex, 500, Map.of("error", "Internal server error" + e));
             } catch (Exception ignored) {
                 // response headers may already have been sent
             }
