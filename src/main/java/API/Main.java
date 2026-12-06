@@ -11,8 +11,9 @@ import java.nio.charset.StandardCharsets;
 
 class Main {
     public static void main(String[] args) throws IOException {
+        int port = Integer.parseInt(System.getenv().getOrDefault("PORT", "9090"));
         System.out.println("Started");
-        HttpServer server = HttpServer.create(new InetSocketAddress(9090), 1);
+        HttpServer server = HttpServer.create(new InetSocketAddress(port), 1);
         server.createContext("/", new CustomHandler());
         server.start();
 
