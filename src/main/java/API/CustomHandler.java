@@ -39,22 +39,33 @@ public class CustomHandler implements HttpHandler {
             String method = ex.getRequestMethod();
             String path = ex.getRequestURI().getPath();
 
+            System.out.println("Incoming request: " + method + " " + path);
+
             if ("OPTIONS".equalsIgnoreCase(method)) {
+                System.out.println("OPTIONS request received");
                 ex.sendResponseHeaders(204, -1);
                 return;
             }
+
             if (path.equals("/")) { // health check: must not depend on the DB
+                System.out.println("Health check request received");
                 send(ex, 200, "text/plain", "Welcome");
                 ex.close();
                 return;
             }
+
             if (!path.equals("/products")) {
+                System.out.println("Unknown endpoint: " + path);
                 sendJson(ex, 404, Map.of("error", "Not found"));
                 return;
             }
 
             // One connection per request, always closed.
+            System.out.println("Attempting database connection");
+
             try (Connection conn = connect()) {
+                System.out.println("Database connection successful");
+
                 switch (method) {
                     case "GET" -> handleGet(ex, conn);
                     case "POST" -> handlePost(ex, conn);
@@ -63,11 +74,13 @@ public class CustomHandler implements HttpHandler {
                 }
             }
         } catch (Exception e) {
+            System.out.println("ERROR in handle(): " + e);
             e.printStackTrace();
             try {
-                System.out.println(e);
+                System.out.println("Sending 500 response");
                 sendJson(ex, 500, Map.of("error", "Internal server error"));
             } catch (Exception ignored) {
+                System.out.println("Could not send 500 response: " + ignored);
                 // response headers may already have been sent
             }
         } finally {
@@ -80,15 +93,23 @@ public class CustomHandler implements HttpHandler {
         String url = System.getenv("MYSQL_URL");
 
         if (url == null || url.isBlank()) {
+            System.out.println("ERROR: MYSQL_URL environment variable is not set");
             throw new SQLException("MYSQL_URL environment variable is not set");
         }
+
+        System.out.println("Connecting to MySQL...");
         Connection conn = DriverManager.getConnection(url);
+
+        System.out.println("MySQL connection established");
+
         try {
             conn.setCatalog(System.getenv().getOrDefault("MYSQL_DATABASE", conn.getCatalog()));
         } catch (SQLException e) {
+            System.out.println("ERROR setting database catalog: " + e);
             conn.close();
             throw e;
         }
+
         return conn;
     }
 
@@ -100,11 +121,15 @@ public class CustomHandler implements HttpHandler {
 
     // GET /products -> {"col": [values...], ...} (same shape as before)
     private void handleGet(HttpExchange ex, Connection conn) throws SQLException, IOException {
+        System.out.println("Handling GET /products");
+
         Map<String, List<String>> table = new LinkedHashMap<>();
 
         try (Statement st = conn.createStatement(); ResultSet rs = st.executeQuery("select * from products")) {
             ResultSetMetaData md = rs.getMetaData();
             int cols = md.getColumnCount();
+
+            System.out.println("GET query executed. Column count: " + cols);
 
             for (int i = 1; i <= cols; i++) {
                 table.put(md.getColumnName(i), new ArrayList<>());
@@ -115,20 +140,27 @@ public class CustomHandler implements HttpHandler {
                 }
             }
         }
+
+        System.out.println("GET /products completed successfully");
         sendJson(ex, 200, table);
     }
 
     // POST /products with a JSON body of column -> value
     private void handlePost(HttpExchange ex, Connection conn) throws IOException {
+        System.out.println("Handling POST /products");
+
         Map<String, Object> body;
         try (InputStream in = ex.getRequestBody()) {
             body = MAPPER.readValue(in, new TypeReference<Map<String, Object>>() {
             });
         } catch (RuntimeException e) {
+            System.out.println("ERROR parsing POST JSON: " + e);
             sendJson(ex, 400, Map.of("error", "Invalid JSON body"));
             return;
         }
+
         if (body == null || body.isEmpty()) {
+            System.out.println("POST request has an empty body");
             sendJson(ex, 400, Map.of("error", "Empty body"));
             return;
         }
@@ -137,6 +169,7 @@ public class CustomHandler implements HttpHandler {
         for (String c : cols) {
             // Column names can't be bound as parameters, so whitelist their characters.
             if (!COLUMN_NAME.matcher(c).matches()) {
+                System.out.println("Invalid column name in POST: " + c);
                 sendJson(ex, 400, Map.of("error", "Invalid column name: " + c));
                 return;
             }
@@ -144,37 +177,48 @@ public class CustomHandler implements HttpHandler {
 
         String sql = "insert into products (" + String.join(", ", cols) + ") values (" + "?, ".repeat(cols.size() - 1) + "?)";
 
+        System.out.println("Executing INSERT query");
+
         try (PreparedStatement ps = conn.prepareStatement(sql)) {
             for (int i = 0; i < cols.size(); i++) {
                 ps.setObject(i + 1, body.get(cols.get(i)));
             }
             ps.executeUpdate();
         } catch (SQLException e) {
-            System.out.println(e.getMessage());
+            System.out.println("POST SQL ERROR: " + e.getMessage());
             sendJson(ex, 400, Map.of("error", String.valueOf(e.getMessage())));
             return;
         }
+
+        System.out.println("POST /products completed successfully");
         sendJson(ex, 201, Map.of("status", 201));
     }
 
     // DELETE /products?sku=ABC
     private void handleDelete(HttpExchange ex, Connection conn) throws IOException {
+        System.out.println("Handling DELETE /products");
+
         String sku = queryParam(ex.getRequestURI().getRawQuery(), "sku");
         if (sku == null || sku.isBlank()) {
+            System.out.println("DELETE request missing sku parameter");
             sendJson(ex, 400, Map.of("error", "sku query parameter is required"));
             return;
         }
+
+        System.out.println("Executing DELETE for requested SKU");
 
         try (PreparedStatement ps = conn.prepareStatement("delete from products where sku = ?")) {
             ps.setString(1, sku);
             int deleted = ps.executeUpdate();
             if (deleted == 0) {
+                System.out.println("DELETE: No matching product found");
                 sendJson(ex, 404, Map.of("error", "No product with sku " + sku));
             } else {
+                System.out.println("DELETE completed successfully");
                 sendJson(ex, 200, Map.of("status", "Removed the record : " + sku));
             }
         } catch (SQLException e) {
-            System.out.println(e.getMessage());
+            System.out.println("DELETE SQL ERROR: " + e.getMessage());
             sendJson(ex, 400, Map.of("error", String.valueOf(e.getMessage())));
         }
     }
@@ -201,6 +245,7 @@ public class CustomHandler implements HttpHandler {
         ex.sendResponseHeaders(status, bytes.length);
         try (OutputStream os = ex.getResponseBody()) {
             os.write(bytes);
+            // tester
         }
     }
 }
